@@ -62,26 +62,62 @@ func withinGracePeriod(gracePeriod int, since time.Time) bool {
 
 // RenderAssetError keeps the asset on screen while Immich is offline, for up
 // to immich_offline_grace_period: it answers 503 with no body, which htmx does
-// not swap, and the frontend shows the offline icon. A request with no asset
-// on screen and an outage longer than the grace period render the Immich
-// offline error page. Errors from an Immich that is online render the error
-// page.
+// not swap, and the frontend shows the offline icon. Otherwise it renders the
+// maintenance message while maintenance mode is on, the Immich offline error
+// page while Immich is offline, and the error page for other errors.
 func RenderAssetError(c *echo.Context, requestConfig config.Config, err error, message string) error {
 	ctx, cancel := context.WithTimeout(c.Request().Context(), immichPingTimeout)
 	defer cancel()
 
-	if immich.IsOnline(ctx, requestConfig.ImmichURL) {
+	online := immich.IsOnline(ctx, requestConfig.ImmichURL)
+	if online {
 		markImmichOnline(requestConfig.ImmichURL)
+	} else {
+		since := markImmichOffline(requestConfig.ImmichURL)
+		if assetOnScreen(requestConfig) && withinGracePeriod(requestConfig.Kiosk.ImmichOfflineGracePeriod, since) {
+			log.Error("Immich is offline, keeping current asset", "offline_since", since, "err", err)
+			return c.NoContent(http.StatusServiceUnavailable)
+		}
+	}
+
+	if maintenanceMessage, active := activeMaintenanceMessage(); active {
+		log.Error(message, "err", err, "maintenance", true)
+		return Render(c, http.StatusOK, partials.Message(partials.MessageData{
+			Title: maintenanceMessage,
+			Retry: requestConfig.Duration > 5,
+		}))
+	}
+
+	if online {
 		return RenderError(c, err, message, requestConfig.Duration)
 	}
 
-	since := markImmichOffline(requestConfig.ImmichURL)
-	if assetOnScreen(requestConfig) && withinGracePeriod(requestConfig.Kiosk.ImmichOfflineGracePeriod, since) {
-		log.Error("Immich is offline, keeping current asset", "offline_since", since, "err", err)
-		return c.NoContent(http.StatusServiceUnavailable)
+	return renderImmichOfflineError(c, err, requestConfig.Duration)
+}
+
+// assetOnScreen reports whether the client shows an asset. History stays
+// after an error page or a message replaces the asset, so it alone is not
+// enough.
+func assetOnScreen(requestConfig config.Config) bool {
+	return len(requestConfig.History) > 0 && !requestConfig.ClientData.MessageShown
+}
+
+// activeMaintenanceMessage returns the maintenance file's message, or the
+// default message, while maintenance mode is on.
+func activeMaintenanceMessage() (string, bool) {
+	m := Maintenance.Get()
+	if m == nil {
+		return "", false
 	}
 
-	return renderImmichOfflineError(c, err, requestConfig.Duration)
+	active, msg := m.IsActive()
+	if !active {
+		return "", false
+	}
+	if msg == "" {
+		msg = i18n.T()("maintenance_message")
+	}
+	return msg, true
 }
 
 func renderImmichOfflineError(c *echo.Context, err error, refresh int) error {
@@ -95,11 +131,4 @@ func renderImmichOfflineError(c *echo.Context, err error, refresh int) error {
 		Hint:    t("error_message_immich_offline"),
 		Retry:   refresh > 5,
 	}))
-}
-
-// assetOnScreen reports whether the client shows an asset. History stays
-// after an error page or a message replaces the asset, so it alone is not
-// enough.
-func assetOnScreen(requestConfig config.Config) bool {
-	return len(requestConfig.History) > 0 && !requestConfig.ClientData.MessageShown
 }

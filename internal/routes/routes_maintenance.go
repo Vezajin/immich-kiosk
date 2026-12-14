@@ -93,6 +93,9 @@ func (m *MaintenanceState) Stop() {
 
 func (m *MaintenanceState) IsStopped() bool { return m.stopped.Load() }
 
+// Maintenance holds the maintenance state while maintenance_file is set.
+var Maintenance = &MaintenanceHolder{}
+
 type MaintenanceHolder struct {
 	p atomic.Pointer[MaintenanceState]
 }

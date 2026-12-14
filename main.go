@@ -150,7 +150,7 @@ func main() {
 		})
 	}
 
-	maintenance := &routes.MaintenanceHolder{}
+	maintenance := routes.Maintenance
 
 	if baseConfig.Kiosk.MaintenanceFile != "" {
 		maintenance.Set(routes.NewMaintenance(c.Context(), baseConfig.Kiosk.MaintenanceFile, 1*time.Second))

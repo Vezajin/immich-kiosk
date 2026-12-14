@@ -333,6 +333,63 @@ func TestNewAsset_AssetShownResetsGracePeriod(t *testing.T) {
 	}
 }
 
+// TestNewAsset_RendersMaintenanceMessage checks that while maintenance mode is
+// on, asset errors show the maintenance message instead of an error page.
+func TestNewAsset_RendersMaintenanceMessage(t *testing.T) {
+	tests := []struct {
+		name          string
+		immichOffline bool
+	}{
+		{name: "Immich offline", immichOffline: true},
+		{name: "Immich online", immichOffline: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rt := newRouteTest(t)
+			offlineImmich(rt).Store(tt.immichOffline)
+			setMaintenance(t, &MaintenanceState{active: true, message: "Back <soon>"})
+
+			rec, err := rt.serve(NewAsset(rt.cfg, rt.com), http.MethodGet, "/asset/new")
+			if err != nil {
+				t.Fatalf("NewAsset() error = %v", err)
+			}
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, "Back &lt;soon&gt;") {
+				t.Errorf("page does not show the escaped maintenance message; body starts: %.300s", body)
+			}
+			if strings.Contains(body, "frame-error") {
+				t.Errorf("page is an error page; body starts: %.300s", body)
+			}
+		})
+	}
+}
+
+// TestNewAsset_KeepsAssetDuringMaintenance checks that the grace period still
+// applies while maintenance mode is on.
+func TestNewAsset_KeepsAssetDuringMaintenance(t *testing.T) {
+	rt := newRouteTest(t)
+	offlineImmich(rt)
+	setMaintenance(t, &MaintenanceState{active: true})
+
+	if got := postNewAssetWithHistory(t, rt); got != http.StatusServiceUnavailable {
+		t.Errorf("status = %d, want %d", got, http.StatusServiceUnavailable)
+	}
+}
+
+// setMaintenance sets the maintenance state for the test.
+func setMaintenance(t *testing.T, m *MaintenanceState) {
+	t.Helper()
+
+	prev := Maintenance.Get()
+	Maintenance.Set(m)
+	t.Cleanup(func() { Maintenance.Set(prev) })
+}
+
 // fakeClock replaces timeNow for the test and returns a function that moves
 // it forward.
 func fakeClock(t *testing.T) func(time.Duration) {

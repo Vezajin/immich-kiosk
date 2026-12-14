@@ -5,6 +5,8 @@ type MessageData struct {
 	Message       string
 	Details       []MessageDetail
 	IsDownloading bool
+	// Retry requests a new asset after 5 seconds.
+	Retry bool
 }
 
 // MessageDetail is a single "Label: Value Suffix" line rendered as a list item.
@@ -18,7 +20,7 @@ type MessageDetail struct {
 templ Message(message MessageData) {
 	<div
 		class="frame frame-message"
-		if message.IsDownloading {
+		if message.IsDownloading || message.Retry {
 			hx-on:htmx:load="setTimeout(function() { kiosk.triggerNewAsset(); }, 5000);"
 		}
 	>
