@@ -5,7 +5,9 @@ import "github.com/damongolding/immich-kiosk/internal/i18n"
 type ErrorData struct {
 	Title   string
 	Message string
-	Retry   bool
+	// Hint replaces the list of common causes when the cause is known.
+	Hint  string
+	Retry bool
 }
 
 templ Error(data ErrorData) {
@@ -27,12 +29,16 @@ templ Error(data ErrorData) {
 					<h2 class="error--title">{ data.Title }</h2>
 				}
 				<p class="error--message">
-					<ul>
-						<li>{ t("error_message_sources") }</li>
-						<li>{ t("error_message_assets") }</li>
-						<li>{ t("error_message_filters") }</li>
-						<li>{ t("error_message_immich") }</li>
-					</ul>
+					if data.Hint != "" {
+						<p>{ data.Hint }</p>
+					} else {
+						<ul>
+							<li>{ t("error_message_sources") }</li>
+							<li>{ t("error_message_assets") }</li>
+							<li>{ t("error_message_filters") }</li>
+							<li>{ t("error_message_immich") }</li>
+						</ul>
+					}
 					<p>
 						{ t("error_message_full_error") }:
 						<br/>

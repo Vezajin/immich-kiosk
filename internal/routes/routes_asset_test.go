@@ -166,6 +166,7 @@ func TestNewAsset_ImageDeliveryParam(t *testing.T) {
 func TestNewAsset_RendersErrorWhenImmichFails(t *testing.T) {
 	rt := newRouteTest(t)
 	rt.immich.Handle("POST /api/search/random", respondJSON(http.StatusInternalServerError, `{"message":"immich is down"}`))
+	rt.immich.Handle("GET /api/server/ping", respondJSON(http.StatusOK, `{"res":"pong"}`))
 
 	rec, err := rt.serve(NewAsset(rt.cfg, rt.com), http.MethodGet, "/asset/new")
 	if err != nil {
@@ -262,8 +263,31 @@ func TestNewAsset_RendersErrorOverMessage(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), "frame-error") {
-		t.Errorf("body is not the error page; body starts: %.300s", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), "Immich is offline") {
+		t.Errorf("error page does not say Immich is offline; body starts: %.300s", rec.Body.String())
+	}
+}
+
+// TestNewAsset_RendersImmichOfflineError checks that a first load while
+// Immich is offline names the cause instead of listing common causes.
+func TestNewAsset_RendersImmichOfflineError(t *testing.T) {
+	rt := newRouteTest(t)
+	offlineImmich(rt)
+
+	rec, err := rt.serve(NewAsset(rt.cfg, rt.com), http.MethodGet, "/asset/new")
+	if err != nil {
+		t.Fatalf("NewAsset() error = %v", err)
+	}
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Immich is offline") {
+		t.Errorf("error page does not say Immich is offline; body starts: %.300s", body)
+	}
+	if strings.Contains(body, "Are your data source") {
+		t.Errorf("error page lists common causes; body starts: %.300s", body)
 	}
 }
 

@@ -10,8 +10,10 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/damongolding/immich-kiosk/internal/config"
+	"github.com/damongolding/immich-kiosk/internal/i18n"
 	"github.com/damongolding/immich-kiosk/internal/immich"
 	"github.com/damongolding/immich-kiosk/internal/kiosk"
+	"github.com/damongolding/immich-kiosk/internal/templates/partials"
 )
 
 const immichPingTimeout = 5 * time.Second
@@ -60,9 +62,10 @@ func withinGracePeriod(gracePeriod int, since time.Time) bool {
 
 // RenderAssetError keeps the asset on screen while Immich is offline, for up
 // to immich_offline_grace_period: it answers 503 with no body, which htmx does
-// not swap, and the frontend shows the offline icon. Errors from an Immich
-// that is online, a request with no asset on screen and an outage longer
-// than the grace period render the error page.
+// not swap, and the frontend shows the offline icon. A request with no asset
+// on screen and an outage longer than the grace period render the Immich
+// offline error page. Errors from an Immich that is online render the error
+// page.
 func RenderAssetError(c *echo.Context, requestConfig config.Config, err error, message string) error {
 	ctx, cancel := context.WithTimeout(c.Request().Context(), immichPingTimeout)
 	defer cancel()
@@ -78,7 +81,20 @@ func RenderAssetError(c *echo.Context, requestConfig config.Config, err error, m
 		return c.NoContent(http.StatusServiceUnavailable)
 	}
 
-	return RenderError(c, err, message, requestConfig.Duration)
+	return renderImmichOfflineError(c, err, requestConfig.Duration)
+}
+
+func renderImmichOfflineError(c *echo.Context, err error, refresh int) error {
+	log.Error("Immich is offline", "err", err)
+
+	t := i18n.T()
+
+	return Render(c, http.StatusOK, partials.Error(partials.ErrorData{
+		Title:   t("error_immich_offline"),
+		Message: err.Error(),
+		Hint:    t("error_message_immich_offline"),
+		Retry:   refresh > 5,
+	}))
 }
 
 // assetOnScreen reports whether the client shows an asset. History stays
