@@ -113,6 +113,7 @@ kiosk:
 | fetched_assets_size | KIOSK_FETCHED_ASSETS_SIZE | int        | 1000        | The number of assets (data) requested from Immich per api call. min=1 max=1000. |
 | http_timeout        | KIOSK_HTTP_TIMEOUT      | int          | 20          | The number of seconds before an http request will time out. |
 | video_cache_duration | KIOSK_VIDEO_CACHE_DURATION | int       | 10          | The number of minutes a downloaded video is kept after it was last used. Values below 1 use the default. |
+| immich_offline_grace_period | KIOSK_IMMICH_OFFLINE_GRACE_PERIOD | int | 5     | The number of minutes the current asset stays on screen while Immich is offline before the error page is shown. 0 shows the error page at once, -1 keeps the asset until Immich is back. |
 | password            | KIOSK_PASSWORD          | string       | ""          | Please see FAQs for more info. If set, requests MUST contain the password in the GET parameters, e.g. `http://192.168.0.123:3000?password=PASSWORD`. |
 | cache               | KIOSK_CACHE             | bool         | true        | Cache selective Immich api calls to reduce unnecessary calls.                              |
 | prefetch            | KIOSK_PREFETCH          | bool         | true        | Pre-fetch assets in the background, so images load much quicker when duration timer ends.    |
